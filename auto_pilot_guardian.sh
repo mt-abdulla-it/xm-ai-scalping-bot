@@ -19,7 +19,7 @@ while true; do
     # 1. Watchdog: Ensure MT5 Terminal is ALWAYS alive
     if ! pgrep -f "terminal64.exe" > /dev/null; then
         echo "⚠️ [$(date '+%Y-%m-%d %H:%M:%S')] MT5 terminal not running! Auto-Restarting..." >> "$LOG_FILE"
-        DISPLAY=:0 wine "$TERMINAL_EXE" >> "$LOG_FILE" 2>&1 &
+        DISPLAY=:0 WINEDEBUG=-all wine "$TERMINAL_EXE" /skipupdate >> "$LOG_FILE" 2>&1 &
         sleep 15
     fi
 

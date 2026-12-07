@@ -12,7 +12,7 @@ WORKSPACE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # 1. Start XM Global MT5 Terminal
 if ! pgrep -f "terminal64.exe" > /dev/null; then
     echo "Starting XM Global MT5..."
-    DISPLAY=:0 wine "$HOME/.wine/drive_c/Program Files/XM Global MT5/terminal64.exe" > /dev/null 2>&1 &
+    DISPLAY=:0 WINEDEBUG=-all wine "$HOME/.wine/drive_c/Program Files/XM Global MT5/terminal64.exe" /skipupdate > /dev/null 2>&1 &
 else
     echo "XM Global MT5 is already running."
 fi
