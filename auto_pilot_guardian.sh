@@ -16,7 +16,14 @@ LOG_FILE="$WORKSPACE_DIR/auto_pilot.log"
 } >> "$LOG_FILE"
 
 while true; do
-    # 1. Watchdog: Ensure MT5 Terminal is ALWAYS alive
+    # 1. Watchdog: Ensure MT5 Terminal is ALWAYS alive (and on Build 6230 for Wine compatibility)
+    if [ -f "$XM_DIR/terminal64.exe.build6230.bak" ]; then
+        CUR_SIZE=$(stat -c%s "$TERMINAL_EXE" 2>/dev/null || echo 0)
+        if [ "$CUR_SIZE" != "121825224" ]; then
+            echo "🛡️ [$(date '+%Y-%m-%d %H:%M:%S')] Detected MT5 LiveUpdate overwrite! Restoring Build 6230..." >> "$LOG_FILE"
+            cp -f "$XM_DIR/terminal64.exe.build6230.bak" "$TERMINAL_EXE"
+        fi
+    fi
     if ! pgrep -f "terminal64.exe" > /dev/null; then
         echo "⚠️ [$(date '+%Y-%m-%d %H:%M:%S')] MT5 terminal not running! Auto-Restarting..." >> "$LOG_FILE"
         DISPLAY=:0 WINEDEBUG=-all wine "$TERMINAL_EXE" /skipupdate >> "$LOG_FILE" 2>&1 &

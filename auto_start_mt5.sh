@@ -10,9 +10,17 @@ sleep 10
 WORKSPACE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # 1. Start XM Global MT5 Terminal
+XM_DIR="$HOME/.wine/drive_c/Program Files/XM Global MT5"
+TERMINAL_EXE="$XM_DIR/terminal64.exe"
+if [ -f "$XM_DIR/terminal64.exe.build6230.bak" ]; then
+    CUR_SIZE=$(stat -c%s "$TERMINAL_EXE" 2>/dev/null || echo 0)
+    if [ "$CUR_SIZE" != "121825224" ]; then
+        cp -f "$XM_DIR/terminal64.exe.build6230.bak" "$TERMINAL_EXE"
+    fi
+fi
 if ! pgrep -f "terminal64.exe" > /dev/null; then
     echo "Starting XM Global MT5..."
-    DISPLAY=:0 WINEDEBUG=-all wine "$HOME/.wine/drive_c/Program Files/XM Global MT5/terminal64.exe" /skipupdate > /dev/null 2>&1 &
+    DISPLAY=:0 WINEDEBUG=-all wine "$TERMINAL_EXE" /skipupdate > /dev/null 2>&1 &
 else
     echo "XM Global MT5 is already running."
 fi
