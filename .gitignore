@@ -21,3 +21,4 @@ __pycache__/
 
 *.zip
 !agensi.json
+.pause_until

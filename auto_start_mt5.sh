@@ -9,6 +9,19 @@ sleep 10
 
 WORKSPACE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# 0. Respect temporary pause lockfile (e.g. 1-week pause)
+PAUSE_FILE="$WORKSPACE_DIR/.pause_until"
+if [ -f "$PAUSE_FILE" ]; then
+    PAUSE_UNTIL=$(cat "$PAUSE_FILE" 2>/dev/null || echo 0)
+    NOW_TS=$(date +%s)
+    if [ "$NOW_TS" -lt "$PAUSE_UNTIL" ] 2>/dev/null; then
+        echo "⏸️ Bot paused until $(date -d "@$PAUSE_UNTIL"). Exiting auto_start_mt5.sh."
+        exit 0
+    else
+        rm -f "$PAUSE_FILE"
+    fi
+fi
+
 # 1. Start XM Global MT5 Terminal
 XM_DIR="$HOME/.wine/drive_c/Program Files/XM Global MT5"
 TERMINAL_EXE="$XM_DIR/terminal64.exe"
