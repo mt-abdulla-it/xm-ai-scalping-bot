@@ -202,3 +202,78 @@ def check_cisa_kev(cve_id: str) -> Dict[str, Any]:
         "notice": f"{clean_cve} is not listed in CISA KEV as an actively weaponized exploit in the wild."
     }
 
+
+def query_crtsh_subdomains(domain: str, limit: int = 30) -> Dict[str, Any]:
+    """
+    Passive Certificate Transparency (crt.sh) subdomain enumeration for defensive asset inventory.
+    """
+    clean_domain = re.sub(r"^https?://", "", domain.strip()).split("/")[0].lower()
+    if not clean_domain or "." not in clean_domain:
+        return {"domain": clean_domain, "subdomains": [], "error": "Invalid domain"}
+
+    url = f"https://crt.sh/?q=%25.{urllib.parse.quote(clean_domain)}&output=json"
+    req = urllib.request.Request(url, headers={"User-Agent": "AegisQuant-CTI/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            subs = set()
+            for entry in data:
+                for name in str(entry.get("name_value", "")).splitlines():
+                    n = name.strip().lower().lstrip("*.")
+                    if n.endswith(clean_domain):
+                        subs.add(n)
+            sorted_subs = sorted(subs)[:limit]
+            return {
+                "domain": clean_domain,
+                "count": len(sorted_subs),
+                "subdomains": sorted_subs,
+                "status": "ok"
+            }
+    except Exception as e:
+        return {"domain": clean_domain, "count": 0, "subdomains": [], "status": "unavailable", "error": str(e)}
+
+
+def grade_security_headers(target: str) -> Dict[str, Any]:
+    """
+    Inspects HTTP response headers on a target URL/domain and assigns an A-F security grade.
+    """
+    url = target.strip()
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+
+    checks = [
+        "strict-transport-security",
+        "content-security-policy",
+        "x-frame-options",
+        "x-content-type-options",
+        "referrer-policy",
+        "permissions-policy"
+    ]
+    req = urllib.request.Request(url, headers={"User-Agent": "AegisQuant-HeaderAuditor/1.0"}, method="HEAD")
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            hdrs = {k.lower(): v for k, v in resp.headers.items()}
+            present = [h for h in checks if h in hdrs]
+            missing = [h for h in checks if h not in hdrs]
+            score = int(round((len(present) / len(checks)) * 100))
+            if score >= 85:
+                grade = "A"
+            elif score >= 65:
+                grade = "B"
+            elif score >= 50:
+                grade = "C"
+            elif score >= 30:
+                grade = "D"
+            else:
+                grade = "F"
+            return {
+                "url": url,
+                "status_code": resp.status,
+                "grade": grade,
+                "score": score,
+                "present": present,
+                "missing": missing
+            }
+    except Exception as e:
+        return {"url": url, "grade": "N/A", "score": 0, "present": [], "missing": checks, "error": str(e)}
+

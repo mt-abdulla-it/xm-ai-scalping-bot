@@ -15,7 +15,10 @@ if BASE_DIR not in sys.path:
 from ai_engine.model_router import router, MODELS, SYSTEM_PROMPT
 from ai_engine.memory import get_memories, add_memory, delete_memory, format_memories_for_prompt, auto_extract_and_save_preferences
 from ai_engine.rag import ingest_document, search_knowledge_base, format_rag_context, list_documents
-from ai_engine.osint_cti import extract_iocs, query_dns_intelligence, query_rdap_whois, map_mitre_technique, check_tor_exit_node, check_cisa_kev
+from ai_engine.osint_cti import (
+    extract_iocs, query_dns_intelligence, query_rdap_whois, map_mitre_technique,
+    check_tor_exit_node, check_cisa_kev, query_crtsh_subdomains, grade_security_headers
+)
 from ai_engine.database import save_message, get_conversation_history, list_conversations, log_audit, get_recent_audit_logs, DB_PATH
 from ai_engine.telegram_notifier import send_telegram_alert, send_trade_alert, send_emergency_alert, get_credentials
 from ai_engine.backtest_engine import run_strategy_backtest
@@ -27,6 +30,9 @@ from ai_engine.trading_journal import calculate_hwm_metrics, generate_journal_en
 from ai_engine.monte_carlo import run_monte_carlo_simulation
 from ai_engine.config_manager import get_ea_config, update_ea_config
 from ai_engine.news_sentinel import get_macro_radar_status
+from ai_engine.execution_auditor import audit_broker_execution
+from ai_engine.model_drift import evaluate_model_drift, trigger_onnx_retrain
+from ai_engine.http_capture_analyzer import analyze_http_capture
 
 app = Flask(__name__, template_folder='templates')
 
@@ -794,6 +800,54 @@ def api_ea_config():
 def api_news_radar():
     radar = get_macro_radar_status()
     return jsonify(radar)
+
+# ==============================================================================
+# ⚡ Live Execution Slippage & Broker Latency Auditor Route
+# ==============================================================================
+@app.route('/api/execution/audit', methods=['GET'])
+def api_execution_audit():
+    trade_log_csv = os.path.join(FILES_DIR, "trade_log.csv")
+    res = audit_broker_execution(TERM_LOGS_DIR, trade_log_csv)
+    return jsonify(res)
+
+# ==============================================================================
+# 🧠 ONNX Model Drift Detector & One-Click Retrain Routes
+# ==============================================================================
+@app.route('/api/model/drift', methods=['GET'])
+def api_model_drift():
+    csv_path = os.path.join(FILES_DIR, "XMBot_ML_Data.csv")
+    model_path = os.path.join(FILES_DIR, "ai_brain.onnx")
+    return jsonify(evaluate_model_drift(csv_path, model_path))
+
+@app.route('/api/model/retrain', methods=['POST'])
+def api_model_retrain():
+    res = trigger_onnx_retrain(BASE_DIR)
+    log_audit("onnx_retrain", "web_user", {"success": res.get("success")})
+    return jsonify(res)
+
+# ==============================================================================
+# 🔎 Defensive Burp/HTTP-XML Capture Analyzer & Subdomain/Header Recon Routes
+# ==============================================================================
+@app.route('/api/osint/capture', methods=['POST'])
+def api_osint_capture():
+    data = request.get_json() or {}
+    raw_content = data.get("content", "")
+    res = analyze_http_capture(raw_content)
+    log_audit("osint_capture_audit", "web_user", {
+        "format": res.get("format"),
+        "endpoints": res.get("endpoint_count", 0),
+        "findings": len(res.get("findings", []))
+    })
+    return jsonify(res)
+
+@app.route('/api/osint/recon', methods=['POST'])
+def api_osint_recon():
+    data = request.get_json() or {}
+    target = data.get("target", "").strip()
+    subdomains = query_crtsh_subdomains(target)
+    headers = grade_security_headers(target)
+    log_audit("osint_domain_recon", "web_user", {"target": target, "grade": headers.get("grade")})
+    return jsonify({"subdomains": subdomains, "headers": headers})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=False)

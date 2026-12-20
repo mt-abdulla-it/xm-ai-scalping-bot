@@ -1538,13 +1538,34 @@
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" style="margin-bottom: 22px;">
             <div class="metric-title">MITRE ATT&CK Matrix Navigator</div>
             <div style="display: flex; gap: 10px; margin-top: 10px; margin-bottom: 12px;">
                 <input type="text" id="mitre-input" class="chat-input" placeholder="Technique ID (e.g. T1059, T1190, T1078)..." style="max-width: 250px;">
                 <button class="btn-send" onclick="lookupMitre()">Lookup Technique 🔍</button>
             </div>
             <pre id="mitre-result" class="code-pre" style="height: 150px;">Select or query a MITRE ATT&CK technique.</pre>
+        </div>
+
+        <!-- 🌐 Passive Subdomain (crt.sh) & Security Header Grader -->
+        <div class="card" style="margin-bottom: 22px;">
+            <div class="metric-title">🌐 Passive Subdomain (crt.sh) & HTTP Security Header Grader</div>
+            <div style="display: flex; gap: 10px; margin-top: 10px; margin-bottom: 12px;">
+                <input type="text" id="recon-target" class="chat-input" placeholder="Enter domain (e.g. example.com)...">
+                <button class="btn-send" onclick="runDomainRecon()">Run Recon & Grade 🌐</button>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                <pre id="recon-headers-out" class="code-pre" style="height: 180px;">Security Header Grade (A-F) will appear here...</pre>
+                <pre id="recon-subs-out" class="code-pre" style="height: 180px;">Passive Certificate Transparency subdomains will appear here...</pre>
+            </div>
+        </div>
+
+        <!-- 🔎 Burp / HTTP-XML Capture Security Analyzer -->
+        <div class="card">
+            <div class="metric-title">🔎 Burp Suite XML / Raw HTTP Capture Security Analyzer</div>
+            <textarea id="capture-raw-input" class="chat-input" rows="5" placeholder="Paste Burp XML export or raw HTTP request/response capture here..." style="width: 100%; margin-top: 10px; margin-bottom: 12px; font-family: monospace;"></textarea>
+            <button class="btn-send" onclick="analyzeCapture()">Audit Capture for Endpoints, Secrets & OWASP Findings 🔎</button>
+            <pre id="capture-audit-out" class="code-pre" style="height: 200px; margin-top: 12px;">Awaiting HTTP/XML capture...</pre>
         </div>
     </div>
 
@@ -1609,6 +1630,26 @@
                 <div style="font-size: 11px; color: var(--text-muted); margin-top: 10px;">
                     Set <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in your environment for instant smartphone trade alerts.
                 </div>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <div class="metric-title" style="margin-bottom: 0;">⚡ Broker Execution & Slippage Auditor</div>
+                    <button class="btn-send" style="padding: 5px 10px; font-size: 11px;" onclick="loadExecutionAudit()">Refresh 🔄</button>
+                </div>
+                <pre id="exec-audit-out" class="code-pre" style="height: 220px;">Auditing MT5 order fill latencies...</pre>
+            </div>
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <div class="metric-title" style="margin-bottom: 0;">🧠 ONNX Model Drift & Auto-Retrain</div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn-send" style="padding: 5px 10px; font-size: 11px;" onclick="loadModelDrift()">Check Drift 🔄</button>
+                        <button class="btn-send" style="padding: 5px 10px; font-size: 11px; background: rgba(0,230,118,0.2); color: var(--green);" onclick="retrainOnnxNow()">Retrain ONNX 🧠</button>
+                    </div>
+                </div>
+                <pre id="model-drift-out" class="code-pre" style="height: 220px;">Evaluating ONNX concept drift...</pre>
             </div>
         </div>
     </div>
@@ -3005,6 +3046,8 @@
         loadTradeJournal();
         loadNewsRadar();
         loadEAConfig();
+        loadExecutionAudit();
+        loadModelDrift();
         setInterval(updateDashboard, 1000);
         setInterval(updateMarketSessions, 1000);
         setInterval(loadRiskAnalytics, 8000);
@@ -3012,6 +3055,78 @@
         setInterval(loadTradeJournal, 5000);
         setInterval(loadNewsRadar, 15000);
     };
+
+    async function runDomainRecon() {
+        const target = document.getElementById('recon-target').value.trim();
+        if (!target) return showToast('Enter a domain first', 'warning');
+        document.getElementById('recon-headers-out').innerText = 'Auditing security headers...';
+        document.getElementById('recon-subs-out').innerText = 'Querying crt.sh transparency logs...';
+        try {
+            const res = await fetch('/api/osint/recon', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target })
+            });
+            const data = await res.json();
+            document.getElementById('recon-headers-out').innerText = JSON.stringify(data.headers, null, 2);
+            document.getElementById('recon-subs-out').innerText = JSON.stringify(data.subdomains, null, 2);
+            showToast(`Header Grade: ${data.headers.grade || 'N/A'}`, 'success');
+        } catch (e) {
+            showToast('Recon failed: ' + e, 'warning');
+        }
+    }
+
+    async function analyzeCapture() {
+        const content = document.getElementById('capture-raw-input').value.trim();
+        if (!content) return showToast('Paste HTTP or Burp XML capture first', 'warning');
+        document.getElementById('capture-audit-out').innerText = 'Scanning capture...';
+        try {
+            const res = await fetch('/api/osint/capture', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+            });
+            const data = await res.json();
+            document.getElementById('capture-audit-out').innerText = JSON.stringify(data, null, 2);
+            showToast(`Capture Audited: ${data.endpoint_count || 0} endpoints, ${(data.findings || []).length} findings`, 'success');
+        } catch (e) {
+            showToast('Capture audit error: ' + e, 'warning');
+        }
+    }
+
+    async function loadExecutionAudit() {
+        try {
+            const res = await fetch('/api/execution/audit');
+            const data = await res.json();
+            const el = document.getElementById('exec-audit-out');
+            if (el) el.innerText = JSON.stringify(data, null, 2);
+        } catch (e) {}
+    }
+
+    async function loadModelDrift() {
+        try {
+            const res = await fetch('/api/model/drift');
+            const data = await res.json();
+            const el = document.getElementById('model-drift-out');
+            if (el) el.innerText = JSON.stringify(data, null, 2);
+        } catch (e) {}
+    }
+
+    async function retrainOnnxNow() {
+        showToast('Retraining ONNX Quant Brain...', 'info');
+        try {
+            const res = await fetch('/api/model/retrain', { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                showToast('ONNX Brain Retrained Successfully!', 'success');
+                loadModelDrift();
+            } else {
+                showToast('Retrain error: ' + (data.error || data.error_tail), 'warning');
+            }
+        } catch (e) {
+            showToast('Retrain request failed: ' + e, 'warning');
+        }
+    }
 </script>
 
 </body>

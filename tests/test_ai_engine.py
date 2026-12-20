@@ -177,5 +177,35 @@ class TestAIEngine(unittest.TestCase):
         self.assertIn("next_event", radar)
         self.assertGreater(len(radar["upcoming_events"]), 0)
 
+    def test_execution_auditor(self):
+        from ai_engine.execution_auditor import audit_broker_execution
+        term_logs = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/logs")
+        trade_csv = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/MQL5/Files/trade_log.csv")
+        res = audit_broker_execution(term_logs, trade_csv)
+        self.assertIn("avg_latency_ms", res)
+        self.assertIn("execution_grade", res)
+        self.assertIn("symbol_spread_stats", res)
+
+    def test_model_drift_detector(self):
+        from ai_engine.model_drift import evaluate_model_drift
+        csv_path = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/MQL5/Files/XMBot_ML_Data.csv")
+        model_path = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/MQL5/Files/ai_brain.onnx")
+        res = evaluate_model_drift(csv_path, model_path)
+        self.assertIn("rolling_win_rate_20", res)
+        self.assertIn("drift_pct", res)
+        self.assertIn("status", res)
+
+    def test_http_capture_analyzer(self):
+        from ai_engine.http_capture_analyzer import analyze_http_capture
+        sample = """<?xml version="1.0"?><items><item><method>POST</method><url>https://example.com/api/login</url><status>200</status><request base64="false">POST /api/login HTTP/1.1\nAuthorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.signature123</request><response base64="false">HTTP/1.1 200 OK\nContent-Type: application/json</response></item></items>"""
+        res = analyze_http_capture(sample)
+        self.assertEqual(res["format"], "burp_xml")
+        self.assertEqual(res["endpoint_count"], 1)
+        self.assertGreater(len(res["findings"]), 0)
+
+        # Verify XXE protection
+        xxe = analyze_http_capture("<!DOCTYPE foo [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]><foo/>")
+        self.assertEqual(xxe["format"], "rejected")
+
 if __name__ == "__main__":
     unittest.main()
