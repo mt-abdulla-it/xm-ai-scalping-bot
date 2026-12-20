@@ -47,6 +47,11 @@ fi
 # 3. Start Live Web Dashboard (port 5000)
 if ! pgrep -f "dashboard/server.py" > /dev/null; then
     echo "Starting Live Web Dashboard..."
-    python3 "$WORKSPACE_DIR/dashboard/server.py" > /dev/null 2>&1 &
+    VENV_PY="$WORKSPACE_DIR/.venv/bin/python3"
+    if [ -x "$VENV_PY" ]; then
+        "$VENV_PY" "$WORKSPACE_DIR/dashboard/server.py" > /dev/null 2>&1 &
+    else
+        python3 "$WORKSPACE_DIR/dashboard/server.py" > /dev/null 2>&1 &
+    fi
 fi
 
