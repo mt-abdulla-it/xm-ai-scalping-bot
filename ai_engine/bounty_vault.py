@@ -78,3 +78,4 @@ def delete_vault_finding(finding_id: int, db_path: str = DB_PATH) -> bool:
         cur = conn.execute("DELETE FROM bounty_vault WHERE id = ?", (finding_id,))
         conn.commit()
         return cur.rowcount > 0
+

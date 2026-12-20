@@ -1287,6 +1287,41 @@
             </div>
         </div>
 
+        <!-- 🔥 Streaks, Lot-Scaling Matrix, Spread Watchlist & Monthly P&L Calendar -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 22px;">
+            <div class="card">
+                <div class="metric-title">🔥 Streak &amp; Cooldown Effectiveness</div>
+                <div id="streaks-box" style="font-size: 12px; font-family: 'JetBrains Mono'; color: var(--text-muted);">Loading streaks...</div>
+            </div>
+            <div class="card">
+                <div class="metric-title">⚖️ Lot-Size Scaling Matrix</div>
+                <div id="lot-scaling-box" style="font-size: 11px; font-family: 'JetBrains Mono'; color: var(--text-muted);">Loading lot matrix...</div>
+            </div>
+            <div class="card">
+                <div class="metric-title">⚡ Broker Spread Watchlist</div>
+                <div id="spread-watchlist-box" style="font-size: 11px; font-family: 'JetBrains Mono'; color: var(--text-muted);">Loading spreads...</div>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 22px;">
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <div class="metric-title" style="margin-bottom: 0;">📆 Monthly Daily P&amp;L Heat-Grid</div>
+                    <button class="btn-send" style="padding: 4px 10px; font-size: 11px;" onclick="loadPnlCalendar()">Refresh 🔄</button>
+                </div>
+                <div id="pnl-calendar-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(95px, 1fr)); gap: 8px;"></div>
+            </div>
+            <div class="card">
+                <div class="metric-title">📑 Date-Range Audit Statement</div>
+                <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+                    <input type="date" id="stmt-start" class="chat-input" style="padding: 4px 6px; font-size: 11px;">
+                    <input type="date" id="stmt-end" class="chat-input" style="padding: 4px 6px; font-size: 11px;">
+                    <button class="btn-send" style="padding: 4px 10px; font-size: 11px;" onclick="loadDateStatement()">Go</button>
+                </div>
+                <pre id="stmt-out" class="code-pre" style="height: 125px;">Select dates or click Go...</pre>
+            </div>
+        </div>
+
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 22px;">
             <div class="card">
                 <div class="metric-title">Recent Session Trades (Click "Explain 🧠" for AI Post-Mortem)</div>
@@ -1796,9 +1831,33 @@
                 <input type="text" id="vault-title" class="chat-input" placeholder="Finding Title">
                 <select id="vault-severity" class="model-select"><option>CRITICAL</option><option>HIGH</option><option selected>MEDIUM</option><option>LOW</option></select>
                 <input type="text" id="vault-target" class="chat-input" placeholder="Target URL">
-                <button class="btn-send" onclick="saveVaultFinding()">Save 🗄️</button>
+                <div style="display: flex; gap: 6px;">
+                    <button class="btn-send" onclick="saveVaultFinding()">Save 🗄️</button>
+                    <button class="btn-send" style="background: rgba(0,242,254,0.2); color: var(--cyan);" onclick="exportVaultBundleUI()">📦 Export</button>
+                </div>
             </div>
             <pre id="vault-list-out" class="code-pre" style="height: 160px;">Loading saved findings...</pre>
+        </div>
+
+        <!-- 🔒 SSL/TLS, Well-Known Parser, WAF Fingerprinter & URL Deduplicator -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 22px;">
+            <div class="card">
+                <div class="metric-title">🔒 SSL/TLS, Well-Known &amp; WAF/CDN Recon Pro</div>
+                <div style="display: flex; gap: 8px; margin-top: 8px; margin-bottom: 8px;">
+                    <input type="text" id="recon-pro-domain" class="chat-input" placeholder="Enter domain (e.g. example.com)">
+                    <button class="btn-send" style="padding: 6px 10px; font-size: 11px;" onclick="runSslInspect()">SSL 🔒</button>
+                    <button class="btn-send" style="padding: 6px 10px; font-size: 11px;" onclick="runWellKnown()">Robots 🤖</button>
+                    <button class="btn-send" style="padding: 6px 10px; font-size: 11px;" onclick="runWafCheck()">WAF 🧱</button>
+                </div>
+                <pre id="recon-pro-out" class="code-pre" style="height: 170px;">SSL SANs, robots.txt, security.txt &amp; WAF results will appear here...</pre>
+            </div>
+
+            <div class="card">
+                <div class="metric-title">🧹 Smart URL &amp; Parameter Deduplicator</div>
+                <textarea id="dedup-urls-input" class="chat-input" rows="4" placeholder="Paste noisy URLs (one per line) to collapse duplicate query param templates..." style="width: 100%; margin-top: 8px; font-family: monospace; font-size: 11px;"></textarea>
+                <button class="btn-send" style="width: 100%; margin: 8px 0;" onclick="runUrlDedup()">Deduplicate URLs 🧹</button>
+                <pre id="dedup-urls-out" class="code-pre" style="height: 130px;">Unique endpoint templates will appear here...</pre>
+            </div>
         </div>
     </div>
 
@@ -3302,6 +3361,11 @@
         loadUnderwaterCurve();
         loadTripleScreen();
         loadVaultFindings();
+        loadStreaks();
+        loadLotScaling();
+        loadSpreadWatchlist();
+        loadPnlCalendar();
+        loadDateStatement();
         setInterval(updateDashboard, 1000);
         setInterval(updateMarketSessions, 1000);
         setInterval(loadRiskAnalytics, 8000);
@@ -3687,6 +3751,110 @@
         const d = await res.json();
         document.getElementById('vault-list-out').innerText = JSON.stringify(d.findings || [], null, 2);
         showToast('Finding saved to Vault!', 'success');
+    }
+
+    async function loadStreaks() {
+        try {
+            const d = await (await fetch('/api/analytics/streaks')).json();
+            document.getElementById('streaks-box').innerHTML = `
+                <div>Current Streak: <strong style="color:var(--cyan);">${d.current_streak}</strong></div>
+                <div>Longest Win Streak: <strong style="color:var(--green);">${d.longest_win_streak}</strong></div>
+                <div>Longest Loss Streak: <strong style="color:var(--red);">${d.longest_loss_streak}</strong></div>
+                <div>Post-Loss Win Rate: <strong>${d.post_loss_win_rate}%</strong> (${d.post_loss_sample_count} samples)</div>
+            `;
+        } catch (e) {}
+    }
+
+    async function loadLotScaling() {
+        try {
+            const d = await (await fetch('/api/quant/lot-scaling')).json();
+            document.getElementById('lot-scaling-box').innerHTML = (d.matrix || []).map(r => `
+                <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
+                    <span><strong>${r.lot}</strong> ${r.recommended ? '⭐' : ''}</span>
+                    <span>50T: +$${r.est_50_trade_pnl} | 3L DD: -${r.three_loss_dd_pct}%</span>
+                </div>
+            `).join('');
+        } catch (e) {}
+    }
+
+    async function loadSpreadWatchlist() {
+        try {
+            const d = await (await fetch('/api/market/spreads')).json();
+            document.getElementById('spread-watchlist-box').innerHTML = (d.symbols || []).slice(0, 6).map(s => `
+                <div style="display:flex; justify-content:space-between; padding:3px 0;">
+                    <span>${s.symbol}</span>
+                    <span style="color:${s.within_fx_cap ? 'var(--green)' : 'var(--orange)'};">${s.avg_spread_pts} pts</span>
+                </div>
+            `).join('');
+        } catch (e) {}
+    }
+
+    async function loadPnlCalendar() {
+        try {
+            const d = await (await fetch('/api/analytics/calendar')).json();
+            const grid = document.getElementById('pnl-calendar-grid');
+            if (!grid) return;
+            grid.innerHTML = (d.days || []).slice(-14).map(day => {
+                const pos = day.net_pnl >= 0;
+                const bg = pos ? 'rgba(0,230,118,0.14)' : 'rgba(255,82,82,0.14)';
+                const clr = pos ? 'var(--green)' : 'var(--red)';
+                return `
+                    <div style="background:${bg}; border:1px solid ${clr}; border-radius:8px; padding:6px 8px; font-family:'JetBrains Mono'; font-size:10px;">
+                        <div style="color:var(--text-muted);">${day.date.slice(5)}</div>
+                        <div style="color:${clr}; font-weight:700; font-size:12px;">${pos ? '+' : ''}$${day.net_pnl.toFixed(2)}</div>
+                        <div style="color:#CBD5E1;">${day.trades}T</div>
+                    </div>
+                `;
+            }).join('');
+        } catch (e) {}
+    }
+
+    async function loadDateStatement() {
+        try {
+            const s = document.getElementById('stmt-start').value;
+            const e = document.getElementById('stmt-end').value;
+            const qs = new URLSearchParams();
+            if (s) qs.set('start', s);
+            if (e) qs.set('end', e);
+            const d = await (await fetch('/api/analytics/statement?' + qs.toString())).json();
+            document.getElementById('stmt-out').innerText = JSON.stringify(d, null, 2);
+        } catch (e) {}
+    }
+
+    async function runSslInspect() {
+        const domain = document.getElementById('recon-pro-domain').value.trim();
+        if (!domain) return showToast('Enter a domain', 'warning');
+        document.getElementById('recon-pro-out').innerText = 'Inspecting SSL/TLS certificate...';
+        const res = await fetch('/api/recon/ssl', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain }) });
+        document.getElementById('recon-pro-out').innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runWellKnown() {
+        const domain = document.getElementById('recon-pro-domain').value.trim();
+        if (!domain) return showToast('Enter a domain', 'warning');
+        document.getElementById('recon-pro-out').innerText = 'Parsing robots.txt, sitemap.xml & security.txt...';
+        const res = await fetch('/api/recon/well-known', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain }) });
+        document.getElementById('recon-pro-out').innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runWafCheck() {
+        const target = document.getElementById('recon-pro-domain').value.trim();
+        if (!target) return showToast('Enter a domain or URL', 'warning');
+        document.getElementById('recon-pro-out').innerText = 'Fingerprinting WAF/CDN...';
+        const res = await fetch('/api/recon/waf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target }) });
+        document.getElementById('recon-pro-out').innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runUrlDedup() {
+        const urls = document.getElementById('dedup-urls-input').value;
+        const res = await fetch('/api/recon/dedup-urls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ urls }) });
+        document.getElementById('dedup-urls-out').innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function exportVaultBundleUI() {
+        const d = await (await fetch('/api/bounty/vault/export')).json();
+        document.getElementById('vault-list-out').innerText = d.markdown || '';
+        showToast(`Exported ${d.finding_count} findings & ${d.scope_count} scope rules!`, 'success');
     }
 
     async function loadExecutionAudit() {

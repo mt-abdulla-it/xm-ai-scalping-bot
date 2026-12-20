@@ -182,3 +182,4 @@ def apply_strategy_preset(preset_name: str) -> Dict[str, Any]:
     res = update_ea_config(PRESETS[key])
     res["preset_applied"] = key
     return res
+

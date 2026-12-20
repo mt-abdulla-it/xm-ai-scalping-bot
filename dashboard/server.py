@@ -53,6 +53,14 @@ from ai_engine.bounty_toolkit import (
 from ai_engine.bounty_vault import (
     add_vault_finding, list_vault_findings, update_vault_status, delete_vault_finding
 )
+from ai_engine.quant_analytics_pro import (
+    compute_streak_analytics, compute_daily_pnl_calendar,
+    compute_lot_scaling_matrix, generate_date_range_statement, get_spread_watchlist
+)
+from ai_engine.recon_pro import (
+    inspect_ssl_certificate, parse_well_known_files,
+    fingerprint_waf_cdn, deduplicate_urls_by_params, export_vault_bundle
+)
 
 app = Flask(__name__, template_folder='templates')
 
@@ -1077,6 +1085,59 @@ def api_bounty_vault_item(fid):
         return jsonify({"deleted": delete_vault_finding(fid), "findings": list_vault_findings()})
     data = request.get_json() or {}
     return jsonify({"updated": update_vault_status(fid, data.get("status", "Reported")), "findings": list_vault_findings()})
+
+# ==============================================================================
+# 🔥 Quant Analytics Pro: Streaks, Calendar, Lot Matrix, Statement & Spreads
+# ==============================================================================
+@app.route('/api/analytics/streaks', methods=['GET'])
+def api_analytics_streaks():
+    return jsonify(compute_streak_analytics(os.path.join(FILES_DIR, "trade_log.csv")))
+
+@app.route('/api/analytics/calendar', methods=['GET'])
+def api_analytics_calendar():
+    return jsonify(compute_daily_pnl_calendar(os.path.join(FILES_DIR, "trade_log.csv")))
+
+@app.route('/api/quant/lot-scaling', methods=['GET'])
+def api_quant_lot_scaling():
+    balance = float(get_trading_data().get("balance", 36.58))
+    return jsonify(compute_lot_scaling_matrix(balance=balance))
+
+@app.route('/api/analytics/statement', methods=['GET'])
+def api_analytics_statement():
+    start_d = request.args.get("start")
+    end_d = request.args.get("end")
+    return jsonify(generate_date_range_statement(os.path.join(FILES_DIR, "trade_log.csv"), start_d, end_d))
+
+@app.route('/api/market/spreads', methods=['GET'])
+def api_market_spreads():
+    return jsonify(get_spread_watchlist(os.path.join(FILES_DIR, "trade_log.csv")))
+
+# ==============================================================================
+# 🔒 Passive Recon Pro: SSL/TLS, Well-Known, WAF/CDN, URL Dedup & Vault Export
+# ==============================================================================
+@app.route('/api/recon/ssl', methods=['POST'])
+def api_recon_ssl():
+    data = request.get_json() or {}
+    return jsonify(inspect_ssl_certificate(data.get("domain", "")))
+
+@app.route('/api/recon/well-known', methods=['POST'])
+def api_recon_well_known():
+    data = request.get_json() or {}
+    return jsonify(parse_well_known_files(data.get("domain", "")))
+
+@app.route('/api/recon/waf', methods=['POST'])
+def api_recon_waf():
+    data = request.get_json() or {}
+    return jsonify(fingerprint_waf_cdn(data.get("target", "")))
+
+@app.route('/api/recon/dedup-urls', methods=['POST'])
+def api_recon_dedup_urls():
+    data = request.get_json() or {}
+    return jsonify(deduplicate_urls_by_params(data.get("urls", "")))
+
+@app.route('/api/bounty/vault/export', methods=['GET'])
+def api_bounty_vault_export():
+    return jsonify(export_vault_bundle())
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=False)

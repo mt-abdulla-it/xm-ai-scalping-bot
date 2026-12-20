@@ -324,5 +324,29 @@ class TestAIEngine(unittest.TestCase):
         self.assertTrue(update_vault_status(fid, "Reported"))
         self.assertTrue(delete_vault_finding(fid))
 
+    def test_quant_analytics_pro_and_recon_pro(self):
+        from ai_engine.quant_analytics_pro import (
+            compute_streak_analytics, compute_daily_pnl_calendar,
+            compute_lot_scaling_matrix, generate_date_range_statement, get_spread_watchlist
+        )
+        from ai_engine.recon_pro import fingerprint_waf_cdn, deduplicate_urls_by_params, export_vault_bundle
+
+        trade_csv = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/MQL5/Files/trade_log.csv")
+        self.assertIn("longest_win_streak", compute_streak_analytics(trade_csv))
+        self.assertIn("days", compute_daily_pnl_calendar(trade_csv))
+        self.assertEqual(len(compute_lot_scaling_matrix(36.58)["matrix"]), 3)
+        self.assertIn("profit_factor", generate_date_range_statement(trade_csv))
+        self.assertIn("symbols", get_spread_watchlist(trade_csv))
+
+        waf = fingerprint_waf_cdn("server: cloudflare\ncf-ray: 12345")
+        self.assertIn("Cloudflare", waf["detected"])
+
+        dedup = deduplicate_urls_by_params("https://ex.com/item?id=1\nhttps://ex.com/item?id=2\nhttps://ex.com/login")
+        self.assertEqual(dedup["unique_count"], 2)
+        self.assertEqual(dedup["collapsed_count"], 1)
+
+        bundle = export_vault_bundle()
+        self.assertIn("markdown", bundle)
+
 if __name__ == "__main__":
     unittest.main()

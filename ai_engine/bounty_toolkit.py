@@ -176,3 +176,4 @@ def calculate_cvss31(metrics: Dict[str, str]) -> Dict[str, Any]:
 
     vector = f"CVSS:3.1/AV:{av}/AC:{ac}/PR:{pr}/UI:{ui}/S:{s}/C:{c}/I:{i}/A:{a}"
     return {"score": score, "severity": sev, "vector": vector}
+
