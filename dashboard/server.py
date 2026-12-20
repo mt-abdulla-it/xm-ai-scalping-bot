@@ -36,6 +36,9 @@ from ai_engine.http_capture_analyzer import analyze_http_capture
 from ai_engine.portfolio_attribution import compute_symbol_attribution, prune_underperforming_symbols
 from ai_engine.bounty_reporter import generate_bounty_markdown, generate_bounty_pdf
 from ai_engine.token_inspector import inspect_token_or_payload
+from ai_engine.session_heatmap import compute_session_heatmap
+from ai_engine.recovery_planner import build_recovery_plan
+from ai_engine.endpoint_mapper import map_attack_surface
 
 app = Flask(__name__, template_folder='templates')
 
@@ -833,13 +836,30 @@ def api_model_retrain():
 # ==============================================================================
 @app.route('/api/osint/capture', methods=['POST'])
 def api_osint_capture():
-    data = request.get_json() or {}
-    raw_content = data.get("content", "")
+    if 'file' in request.files and request.files['file'].filename:
+        raw_content = request.files['file'].read().decode('utf-8', errors='ignore')
+    else:
+        data = request.get_json(silent=True) or {}
+        raw_content = data.get("content", "")
     res = analyze_http_capture(raw_content)
     log_audit("osint_capture_audit", "web_user", {
         "format": res.get("format"),
         "endpoints": res.get("endpoint_count", 0),
         "findings": len(res.get("findings", []))
+    })
+    return jsonify(res)
+
+@app.route('/api/osint/map', methods=['POST'])
+def api_osint_map():
+    if 'file' in request.files and request.files['file'].filename:
+        raw_content = request.files['file'].read().decode('utf-8', errors='ignore')
+    else:
+        data = request.get_json(silent=True) or {}
+        raw_content = data.get("content", "")
+    res = map_attack_surface(raw_content)
+    log_audit("osint_attack_surface_map", "web_user", {
+        "hosts": res.get("total_hosts", 0),
+        "endpoints": res.get("total_endpoints", 0)
     })
     return jsonify(res)
 
@@ -892,6 +912,20 @@ def api_bounty_report():
 def api_osint_token():
     data = request.get_json() or {}
     return jsonify(inspect_token_or_payload(data.get("token", "")))
+
+# ==============================================================================
+# 📅 Session Win-Rate Heatmap & Small-Account Recovery Planner Routes
+# ==============================================================================
+@app.route('/api/analytics/session-heatmap', methods=['GET'])
+def api_session_heatmap():
+    csv_path = os.path.join(FILES_DIR, "XMBot_ML_Data.csv")
+    return jsonify(compute_session_heatmap(csv_path))
+
+@app.route('/api/analytics/recovery-plan', methods=['GET'])
+def api_recovery_plan():
+    trading_data = get_trading_data()
+    balance = float(trading_data.get("balance", 36.58))
+    return jsonify(build_recovery_plan(current_balance=balance))
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=False)

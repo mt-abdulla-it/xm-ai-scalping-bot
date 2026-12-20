@@ -103,3 +103,4 @@ def inspect_token_or_payload(raw_input: str) -> Dict[str, Any]:
     if decoded_views:
         result["decoded"] = decoded_views
     return result
+

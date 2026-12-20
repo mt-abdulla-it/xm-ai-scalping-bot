@@ -93,3 +93,4 @@ def generate_bounty_pdf(data: Dict[str, Any]) -> io.BytesIO:
     doc.build(story)
     buf.seek(0)
     return buf
+

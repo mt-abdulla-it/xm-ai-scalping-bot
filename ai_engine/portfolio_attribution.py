@@ -125,3 +125,4 @@ def prune_underperforming_symbols(
         "pruned_symbols": pruned,
         "synced_to_mt5": sync_res.get("synced_to_mt5", False)
     }
+

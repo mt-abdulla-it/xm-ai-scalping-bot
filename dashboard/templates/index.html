@@ -1212,6 +1212,24 @@
             </div>
         </div>
 
+        <!-- 📅 Session Win-Rate Heatmap & Small-Account Recovery Milestone Planner -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 22px;">
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <div class="metric-title" style="margin-bottom: 0;">📅 Session & Hour-of-Day Edge</div>
+                    <button class="btn-send" style="padding: 5px 10px; font-size: 11px;" onclick="loadSessionHeatmap()">Refresh 🔄</button>
+                </div>
+                <div id="session-heatmap-box" style="font-size: 12px; color: var(--text-muted); font-family: 'JetBrains Mono';">Loading session analytics...</div>
+            </div>
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <div class="metric-title" style="margin-bottom: 0;">🧭 Recovery & Compounding Milestones</div>
+                    <button class="btn-send" style="padding: 5px 10px; font-size: 11px;" onclick="loadRecoveryPlan()">Refresh 🔄</button>
+                </div>
+                <div id="recovery-plan-box" style="font-size: 12px; color: var(--text-muted); font-family: 'JetBrains Mono';">Loading recovery planner...</div>
+            </div>
+        </div>
+
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 22px;">
             <div class="card">
                 <div class="metric-title">Recent Session Trades (Click "Explain 🧠" for AI Post-Mortem)</div>
@@ -1589,12 +1607,22 @@
             </div>
         </div>
 
-        <!-- 🔎 Burp / HTTP-XML Capture Security Analyzer -->
+        <!-- 🔎 Burp / HTTP-XML Capture Security Analyzer + Attack-Surface Mapper -->
         <div class="card" style="margin-bottom: 22px;">
-            <div class="metric-title">🔎 Burp Suite XML / Raw HTTP Capture Security Analyzer</div>
-            <textarea id="capture-raw-input" class="chat-input" rows="5" placeholder="Paste Burp XML export or raw HTTP request/response capture here..." style="width: 100%; margin-top: 10px; margin-bottom: 12px; font-family: monospace;"></textarea>
-            <button class="btn-send" onclick="analyzeCapture()">Audit Capture for Endpoints, Secrets & OWASP Findings 🔎</button>
-            <pre id="capture-audit-out" class="code-pre" style="height: 200px; margin-top: 12px;">Awaiting HTTP/XML capture...</pre>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div class="metric-title" style="margin-bottom: 0;">🔎 Burp Suite XML / Raw HTTP Capture Analyzer & Surface Mapper</div>
+                <input type="file" id="capture-file-input" accept=".xml,.txt,.http,.log" style="font-size: 11px; color: var(--cyan);">
+            </div>
+            <textarea id="capture-raw-input" class="chat-input" rows="4" placeholder="Paste Burp XML / raw HTTP capture or choose a .xml file above..." style="width: 100%; margin-top: 10px; margin-bottom: 12px; font-family: monospace;"></textarea>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn-send" onclick="analyzeCapture()">Audit Capture & Secrets 🔎</button>
+                <button class="btn-send" style="background: rgba(179,136,255,0.2); color: var(--purple);" onclick="mapCaptureSurface()">🗺️ Map Endpoints & Params</button>
+            </div>
+            <div id="capture-findings-bridge" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;"></div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px;">
+                <pre id="capture-audit-out" class="code-pre" style="height: 190px;">Awaiting HTTP/XML capture...</pre>
+                <pre id="capture-map-out" class="code-pre" style="height: 190px;">Host -> Endpoint -> Parameter tree will appear here...</pre>
+            </div>
         </div>
 
         <!-- 🔐 Offline JWT, Hash & Secret Entropy Inspector -->
@@ -3109,6 +3137,8 @@
         loadExecutionAudit();
         loadModelDrift();
         loadSymbolAttribution();
+        loadSessionHeatmap();
+        loadRecoveryPlan();
         setInterval(updateDashboard, 1000);
         setInterval(updateMarketSessions, 1000);
         setInterval(loadRiskAnalytics, 8000);
@@ -3137,22 +3167,107 @@
         }
     }
 
-    async function analyzeCapture() {
+    function _buildCaptureRequest() {
+        const fileEl = document.getElementById('capture-file-input');
         const content = document.getElementById('capture-raw-input').value.trim();
-        if (!content) return showToast('Paste HTTP or Burp XML capture first', 'warning');
+        if (fileEl && fileEl.files && fileEl.files.length > 0) {
+            const fd = new FormData();
+            fd.append('file', fileEl.files[0]);
+            return { body: fd };
+        }
+        if (!content) return null;
+        return {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content })
+        };
+    }
+
+    function sendFindingToReport(title, severity, detail) {
+        document.getElementById('bounty-title').value = title;
+        document.getElementById('bounty-severity').value = severity;
+        document.getElementById('bounty-evidence').value = detail;
+        showToast('Finding loaded into Bug Bounty Report Generator!', 'success');
+    }
+
+    async function analyzeCapture() {
+        const reqOpts = _buildCaptureRequest();
+        if (!reqOpts) return showToast('Select a .xml file or paste HTTP capture first', 'warning');
         document.getElementById('capture-audit-out').innerText = 'Scanning capture...';
         try {
-            const res = await fetch('/api/osint/capture', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ content })
-            });
+            const res = await fetch('/api/osint/capture', { method: 'POST', ...reqOpts });
             const data = await res.json();
             document.getElementById('capture-audit-out').innerText = JSON.stringify(data, null, 2);
+
+            const bridge = document.getElementById('capture-findings-bridge');
+            if (bridge && data.findings && data.findings.length > 0) {
+                bridge.innerHTML = data.findings.slice(0, 6).map((f, idx) => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.7); padding:8px 12px; border-radius:8px; border:1px solid var(--card-border); font-size:12px;">
+                        <div><strong style="color:var(--orange);">[${f.severity}]</strong> ${f.title} <span style="color:var(--text-muted);">(${f.cwe})</span></div>
+                        <button class="btn-send" style="padding:4px 10px; font-size:11px;" onclick="sendFindingToReport('${(f.title || '').replace(/'/g, '')}', '${f.severity}', '${(f.detail || '').replace(/'/g, '')}')">Send to Report 📝</button>
+                    </div>
+                `).join('');
+            } else if (bridge) {
+                bridge.innerHTML = '';
+            }
             showToast(`Capture Audited: ${data.endpoint_count || 0} endpoints, ${(data.findings || []).length} findings`, 'success');
         } catch (e) {
             showToast('Capture audit error: ' + e, 'warning');
         }
+    }
+
+    async function mapCaptureSurface() {
+        const reqOpts = _buildCaptureRequest();
+        if (!reqOpts) return showToast('Select a .xml file or paste HTTP capture first', 'warning');
+        document.getElementById('capture-map-out').innerText = 'Mapping endpoints & parameters...';
+        try {
+            const res = await fetch('/api/osint/map', { method: 'POST', ...reqOpts });
+            const data = await res.json();
+            document.getElementById('capture-map-out').innerText = JSON.stringify(data, null, 2);
+            showToast(`Mapped ${data.total_endpoints || 0} endpoints across ${data.total_hosts || 0} hosts`, 'success');
+        } catch (e) {
+            showToast('Surface map error: ' + e, 'warning');
+        }
+    }
+
+    async function loadSessionHeatmap() {
+        try {
+            const res = await fetch('/api/analytics/session-heatmap');
+            const data = await res.json();
+            const box = document.getElementById('session-heatmap-box');
+            if (!box) return;
+            if (!data.sessions || data.sessions.length === 0) {
+                box.innerText = 'No session data available yet.';
+                return;
+            }
+            const bestH = data.best_hour ? `${data.best_hour.label} UTC (${data.best_hour.win_rate}% WR, $${data.best_hour.net_pnl})` : '--';
+            box.innerHTML = `
+                <div style="margin-bottom:8px; color:var(--cyan);">Best Hour: <strong>${bestH}</strong></div>
+                ${data.sessions.map(s => `
+                    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
+                        <span>${s.session}</span>
+                        <span>${s.trades}T | ${s.win_rate}% | <strong class="${s.net_pnl >= 0 ? 'profit-pos' : 'profit-neg'}">${s.net_pnl >= 0 ? '+' : ''}$${s.net_pnl.toFixed(2)}</strong></span>
+                    </div>
+                `).join('')}
+            `;
+        } catch (e) {}
+    }
+
+    async function loadRecoveryPlan() {
+        try {
+            const res = await fetch('/api/analytics/recovery-plan');
+            const data = await res.json();
+            const box = document.getElementById('recovery-plan-box');
+            if (!box) return;
+            box.innerHTML = `
+                <div style="margin-bottom:8px; color:var(--green);">${data.tier} • Max Lot: <strong>${data.recommended_max_lot}</strong> • Shield: <strong>$${data.hard_loss_shield_usd}</strong></div>
+                ${(data.milestones || []).map(m => `
+                    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
+                        <span>Target $${m.target_usd.toFixed(0)}</span>
+                        <span>${m.status === 'ACHIEVED' ? '<strong style="color:var(--green);">ACHIEVED</strong>' : `+$${m.remaining_usd.toFixed(2)} (~${m.est_trades ?? '--'} trades)`}</span>
+                    </div>
+                `).join('')}
+            `;
+        } catch (e) {}
     }
 
     async function loadExecutionAudit() {

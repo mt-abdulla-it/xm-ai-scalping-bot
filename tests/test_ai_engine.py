@@ -234,5 +234,26 @@ class TestAIEngine(unittest.TestCase):
         sha = inspect_token_or_payload("a" * 64)
         self.assertIn("SHA-256", sha["detected_type"])
 
+    def test_session_heatmap_and_recovery_planner(self):
+        from ai_engine.session_heatmap import compute_session_heatmap
+        from ai_engine.recovery_planner import build_recovery_plan
+        csv_path = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/MQL5/Files/XMBot_ML_Data.csv")
+        hm = compute_session_heatmap(csv_path)
+        self.assertIn("sessions", hm)
+        self.assertIn("hours", hm)
+
+        plan = build_recovery_plan(current_balance=36.58)
+        self.assertEqual(plan["recommended_max_lot"], 0.01)
+        self.assertEqual(len(plan["milestones"]), 4)
+
+    def test_endpoint_mapper(self):
+        from ai_engine.endpoint_mapper import map_attack_surface
+        sample = """<?xml version="1.0"?><items><item><method>POST</method><url>https://portal.example.com/api/user?user_id=42&amp;redirect=https://x</url><request base64="false">POST /api/user HTTP/1.1\n\ntoken=abc123</request></item></items>"""
+        res = map_attack_surface(sample)
+        self.assertEqual(res["total_hosts"], 1)
+        self.assertEqual(res["total_endpoints"], 1)
+        self.assertIn("Object ID (IDOR)", res["tagged_params"])
+        self.assertIn("Auth/Token", res["tagged_params"])
+
 if __name__ == "__main__":
     unittest.main()
