@@ -382,7 +382,7 @@ int OnInit()
    if(GlobalVariableCheck(gvName))
    {
       g_initialDeposit = GlobalVariableGet(gvName);
-      if(m_account.Balance() > g_initialDeposit * 1.5 || m_account.Balance() < g_initialDeposit * 0.4)
+      if(m_account.Balance() > g_initialDeposit * 1.5 || m_account.Balance() < g_initialDeposit * 0.5)
       {
          g_initialDeposit = m_account.Balance();
          GlobalVariableSet(gvName, g_initialDeposit);

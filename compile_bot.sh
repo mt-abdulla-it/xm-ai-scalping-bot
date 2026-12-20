@@ -17,13 +17,22 @@ export DISPLAY=:0
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cp -f "$SCRIPT_DIR/XM_AI_ScalpingBot.mq5" "$XM_MQ5"
 
-# 2. Remove old EX5 to guarantee fresh build
+# 2. Backup existing EX5 in case MetaEditor fails under Wine
+if [ -f "$XM_EX5" ]; then
+    cp -f "$XM_EX5" "${XM_EX5}.bak"
+fi
 rm -f "$XM_EX5"
 
 echo "⚙️ Compiling source code via XM MetaEditor..."
 cd "$XM_DIR" || exit 1
-wine metaeditor64.exe /compile:"MQL5\\Experts\\XM_AI_ScalpingBot.mq5" /log
+WINEDEBUG=-all wine metaeditor64.exe /compile:"MQL5\\Experts\\XM_AI_ScalpingBot.mq5" /log
 sleep 6
+
+if [ ! -f "$XM_EX5" ] && [ -f "${XM_EX5}.bak" ]; then
+    echo "⚠️ MetaEditor failed; restoring previous working .ex5 backup!"
+    cp -f "${XM_EX5}.bak" "$XM_EX5"
+    exit 1
+fi
 
 if [ -f "$XM_EX5" ]; then
     echo "🎉 Success! $(basename "$XM_EX5") compiled successfully!"
