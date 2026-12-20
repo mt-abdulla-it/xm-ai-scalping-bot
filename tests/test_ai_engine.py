@@ -207,5 +207,32 @@ class TestAIEngine(unittest.TestCase):
         xxe = analyze_http_capture("<!DOCTYPE foo [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]><foo/>")
         self.assertEqual(xxe["format"], "rejected")
 
+    def test_portfolio_attribution_and_pruner(self):
+        from ai_engine.portfolio_attribution import compute_symbol_attribution
+        trade_csv = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/MQL5/Files/trade_log.csv")
+        res = compute_symbol_attribution(trade_csv)
+        self.assertIn("symbols", res)
+        self.assertIn("total_trades", res)
+
+    def test_bounty_reporter_markdown_and_pdf(self):
+        from ai_engine.bounty_reporter import generate_bounty_markdown, generate_bounty_pdf
+        sample = {"title": "Missing HSTS", "target": "https://example.com", "severity": "MEDIUM", "cwe": "CWE-319"}
+        md = generate_bounty_markdown(sample)
+        self.assertIn("# Missing HSTS", md)
+        self.assertIn("CWE-319", md)
+        pdf_buf = generate_bounty_pdf(sample)
+        self.assertTrue(pdf_buf.getvalue().startswith(b"%PDF"))
+
+    def test_token_inspector_jwt_and_entropy(self):
+        from ai_engine.token_inspector import inspect_token_or_payload
+        # Unsigned JWT (alg: none)
+        jwt_none = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxMjM0NTY3ODkwIn0."
+        res = inspect_token_or_payload(jwt_none)
+        self.assertEqual(res["detected_type"], "JWT")
+        self.assertTrue(any("alg: none" in w for w in res["warnings"]))
+        # SHA-256 hash
+        sha = inspect_token_or_payload("a" * 64)
+        self.assertIn("SHA-256", sha["detected_type"])
+
 if __name__ == "__main__":
     unittest.main()

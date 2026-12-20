@@ -18,7 +18,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "max_lot_cap": 0.03,
     "auto_breakeven_atr": 1.5,
     "news_blackout_minutes": 15,
-    "auto_pilot_enabled": True
+    "auto_pilot_enabled": True,
+    "allowed_symbols": "EURUSD,GBPUSD,USDJPY"
 }
 
 XM_DIR = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5")

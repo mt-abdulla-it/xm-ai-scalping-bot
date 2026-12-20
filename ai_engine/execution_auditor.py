@@ -104,3 +104,4 @@ def audit_broker_execution(
         "recent_fills": recent_fills[-10:][::-1],
         "symbol_spread_stats": symbol_stats[:8]
     }
+

@@ -137,3 +137,4 @@ def analyze_http_capture(raw_content: str) -> Dict[str, Any]:
         "secrets": secrets_found[:15],
         "findings": unique_findings[:25]
     }
+

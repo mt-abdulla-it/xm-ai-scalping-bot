@@ -1183,6 +1183,35 @@
             </div>
         </div>
 
+        <!-- 📊 Per-Symbol Portfolio Attribution & Dynamic Symbol Auto-Pruner -->
+        <div class="card" style="margin-bottom: 22px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+                <div class="metric-title" style="margin-bottom: 0;">📊 Per-Symbol Profit Factor & Portfolio Attribution</div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn-send" style="padding: 6px 12px; font-size: 11px;" onclick="loadSymbolAttribution()">Refresh Stats 🔄</button>
+                    <button class="btn-send" style="padding: 6px 12px; font-size: 11px; background: rgba(255,158,67,0.2); color: var(--orange);" onclick="pruneWeakSymbols()">🎯 Auto-Prune Weak Pairs (&lt;0.80 PF)</button>
+                </div>
+            </div>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Trades</th>
+                            <th>Win Rate</th>
+                            <th>Profit Factor</th>
+                            <th>Expectancy</th>
+                            <th>Net P&L</th>
+                            <th>Edge Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attribution-tbody">
+                        <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 14px;">Loading symbol attribution...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 22px;">
             <div class="card">
                 <div class="metric-title">Recent Session Trades (Click "Explain 🧠" for AI Post-Mortem)</div>
@@ -1561,11 +1590,42 @@
         </div>
 
         <!-- 🔎 Burp / HTTP-XML Capture Security Analyzer -->
-        <div class="card">
+        <div class="card" style="margin-bottom: 22px;">
             <div class="metric-title">🔎 Burp Suite XML / Raw HTTP Capture Security Analyzer</div>
             <textarea id="capture-raw-input" class="chat-input" rows="5" placeholder="Paste Burp XML export or raw HTTP request/response capture here..." style="width: 100%; margin-top: 10px; margin-bottom: 12px; font-family: monospace;"></textarea>
             <button class="btn-send" onclick="analyzeCapture()">Audit Capture for Endpoints, Secrets & OWASP Findings 🔎</button>
             <pre id="capture-audit-out" class="code-pre" style="height: 200px; margin-top: 12px;">Awaiting HTTP/XML capture...</pre>
+        </div>
+
+        <!-- 🔐 Offline JWT, Hash & Secret Entropy Inspector -->
+        <div class="card" style="margin-bottom: 22px;">
+            <div class="metric-title">🔐 Offline JWT, Hash & Secret Entropy Inspector</div>
+            <div style="display: flex; gap: 10px; margin-top: 10px; margin-bottom: 12px;">
+                <input type="text" id="token-inspect-input" class="chat-input" placeholder="Paste JWT, Base64, URL-encoded string, SHA256/MD5 hash, or API secret...">
+                <button class="btn-send" onclick="inspectToken()">Inspect Offline 🔐</button>
+            </div>
+            <pre id="token-inspect-out" class="code-pre" style="height: 170px;">Decoded claims, hash type, and Shannon entropy analysis will appear here...</pre>
+        </div>
+
+        <!-- 📝 One-Click Bug Bounty Report Generator (Markdown + PDF) -->
+        <div class="card">
+            <div class="metric-title">📝 Bug Bounty Vulnerability Report Generator (Markdown + PDF)</div>
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-top: 10px; margin-bottom: 10px;">
+                <input type="text" id="bounty-title" class="chat-input" placeholder="Finding Title (e.g. Missing HSTS & Token Exposure)">
+                <input type="text" id="bounty-target" class="chat-input" placeholder="Target (e.g. https://example.com)">
+                <select id="bounty-severity" class="model-select">
+                    <option value="CRITICAL">CRITICAL</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="MEDIUM" selected>MEDIUM</option>
+                    <option value="LOW">LOW</option>
+                </select>
+            </div>
+            <textarea id="bounty-evidence" class="chat-input" rows="3" placeholder="Paste evidence / HTTP snippet..." style="width: 100%; margin-bottom: 10px; font-family: monospace;"></textarea>
+            <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+                <button class="btn-send" onclick="generateBountyReport('markdown')">Generate Markdown Report 📝</button>
+                <button class="btn-send" style="background: rgba(255,158,67,0.2); color: var(--orange);" onclick="generateBountyReport('pdf')">Download PDF Report 📑</button>
+            </div>
+            <pre id="bounty-md-out" class="code-pre" style="height: 180px;">Generated Markdown report will appear here...</pre>
         </div>
     </div>
 
@@ -3048,6 +3108,7 @@
         loadEAConfig();
         loadExecutionAudit();
         loadModelDrift();
+        loadSymbolAttribution();
         setInterval(updateDashboard, 1000);
         setInterval(updateMarketSessions, 1000);
         setInterval(loadRiskAnalytics, 8000);
@@ -3126,6 +3187,94 @@
         } catch (e) {
             showToast('Retrain request failed: ' + e, 'warning');
         }
+    }
+
+    async function loadSymbolAttribution() {
+        try {
+            const res = await fetch('/api/portfolio/attribution');
+            const data = await res.json();
+            const tbody = document.getElementById('attribution-tbody');
+            if (!tbody) return;
+            if (!data.symbols || data.symbols.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:14px;">No trade history yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.symbols.map(s => {
+                const badgeCls = s.edge_status === 'STRONG EDGE' ? 'badge-buy' : (s.edge_status === 'UNDERPERFORMING' ? 'badge-sell' : 'badge-grade grade-b');
+                const pnlCls = s.net_pnl >= 0 ? 'profit-pos' : 'profit-neg';
+                return `
+                    <tr>
+                        <td style="font-family:'JetBrains Mono'; font-weight:700;">${s.symbol}</td>
+                        <td>${s.trades} (${s.wins}W/${s.losses}L)</td>
+                        <td>${s.win_rate}%</td>
+                        <td style="font-family:'JetBrains Mono';">${s.profit_factor}</td>
+                        <td class="${s.expectancy >= 0 ? 'profit-pos' : 'profit-neg'}">${s.expectancy >= 0 ? '+' : ''}$${s.expectancy.toFixed(2)}</td>
+                        <td class="${pnlCls}" style="font-weight:700;">${s.net_pnl >= 0 ? '+' : ''}$${s.net_pnl.toFixed(2)}</td>
+                        <td><span class="${badgeCls}">${s.edge_status}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        } catch (e) {}
+    }
+
+    async function pruneWeakSymbols() {
+        try {
+            const res = await fetch('/api/portfolio/prune', { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                const prunedNames = (data.pruned_symbols || []).map(p => p.symbol).join(', ') || 'None';
+                showToast(`Whitelist Synced! Pruned: ${prunedNames}`, 'success');
+                loadEAConfig();
+            }
+        } catch (e) {
+            showToast('Prune failed: ' + e, 'warning');
+        }
+    }
+
+    async function inspectToken() {
+        const token = document.getElementById('token-inspect-input').value.trim();
+        if (!token) return showToast('Paste a token, hash, or payload first', 'warning');
+        const res = await fetch('/api/osint/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token })
+        });
+        const data = await res.json();
+        document.getElementById('token-inspect-out').innerText = JSON.stringify(data, null, 2);
+        showToast(`Detected: ${data.detected_type}`, 'info');
+    }
+
+    async function generateBountyReport(format) {
+        const payload = {
+            title: document.getElementById('bounty-title').value.trim() || 'Security Vulnerability Finding',
+            target: document.getElementById('bounty-target').value.trim() || 'https://example.com',
+            severity: document.getElementById('bounty-severity').value,
+            evidence: document.getElementById('bounty-evidence').value.trim() || 'See attached HTTP capture.',
+            format
+        };
+        if (format === 'pdf') {
+            const res = await fetch('/api/bounty/report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'AegisQuant_Security_Report.pdf';
+            a.click();
+            showToast('Bug Bounty PDF Downloaded!', 'success');
+            return;
+        }
+        const res = await fetch('/api/bounty/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        document.getElementById('bounty-md-out').innerText = data.markdown || '';
+        showToast('Markdown Report Generated!', 'success');
     }
 </script>
 

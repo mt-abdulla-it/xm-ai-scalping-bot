@@ -33,6 +33,9 @@ from ai_engine.news_sentinel import get_macro_radar_status
 from ai_engine.execution_auditor import audit_broker_execution
 from ai_engine.model_drift import evaluate_model_drift, trigger_onnx_retrain
 from ai_engine.http_capture_analyzer import analyze_http_capture
+from ai_engine.portfolio_attribution import compute_symbol_attribution, prune_underperforming_symbols
+from ai_engine.bounty_reporter import generate_bounty_markdown, generate_bounty_pdf
+from ai_engine.token_inspector import inspect_token_or_payload
 
 app = Flask(__name__, template_folder='templates')
 
@@ -848,6 +851,47 @@ def api_osint_recon():
     headers = grade_security_headers(target)
     log_audit("osint_domain_recon", "web_user", {"target": target, "grade": headers.get("grade")})
     return jsonify({"subdomains": subdomains, "headers": headers})
+
+# ==============================================================================
+# 📊 Per-Symbol Portfolio Attribution & Dynamic Symbol Auto-Pruner Routes
+# ==============================================================================
+@app.route('/api/portfolio/attribution', methods=['GET'])
+def api_portfolio_attribution():
+    trade_log_csv = os.path.join(FILES_DIR, "trade_log.csv")
+    return jsonify(compute_symbol_attribution(trade_log_csv))
+
+@app.route('/api/portfolio/prune', methods=['POST'])
+def api_portfolio_prune():
+    trade_log_csv = os.path.join(FILES_DIR, "trade_log.csv")
+    res = prune_underperforming_symbols(trade_log_csv)
+    log_audit("portfolio_prune", "web_user", {
+        "allowed": res.get("allowed_symbols"),
+        "pruned": [p["symbol"] for p in res.get("pruned_symbols", [])]
+    })
+    return jsonify(res)
+
+# ==============================================================================
+# 📝 Bug Bounty Report Generator (Markdown + PDF) & Token Inspector Routes
+# ==============================================================================
+@app.route('/api/bounty/report', methods=['POST'])
+def api_bounty_report():
+    from flask import send_file
+    data = request.get_json() or {}
+    fmt = data.get("format", "markdown")
+    if fmt == "pdf":
+        pdf_buf = generate_bounty_pdf(data)
+        return send_file(
+            pdf_buf,
+            as_attachment=True,
+            download_name="AegisQuant_Security_Report.pdf",
+            mimetype="application/pdf"
+        )
+    return jsonify({"markdown": generate_bounty_markdown(data)})
+
+@app.route('/api/osint/token', methods=['POST'])
+def api_osint_token():
+    data = request.get_json() or {}
+    return jsonify(inspect_token_or_payload(data.get("token", "")))
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=False)
