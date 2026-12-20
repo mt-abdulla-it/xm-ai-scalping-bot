@@ -180,3 +180,4 @@ def export_vault_bundle() -> Dict[str, Any]:
         "findings": findings,
         "scope": scope
     }
+

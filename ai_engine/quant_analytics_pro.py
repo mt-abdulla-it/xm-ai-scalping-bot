@@ -163,3 +163,4 @@ def get_spread_watchlist(trade_log_csv: str, max_spread_pts: float = 15.0) -> Di
         })
     rows.sort(key=lambda x: x["avg_spread_pts"])
     return {"max_spread_pts": max_spread_pts, "symbols": rows}
+
