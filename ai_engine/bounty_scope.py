@@ -105,3 +105,4 @@ def check_target_in_scope(target: str, db_path: str = DB_PATH) -> Dict[str, Any]
             }
 
     return {"host": host, "in_scope": False, "matched_rule": None, "status": "NOT IN SCOPE LIST"}
+

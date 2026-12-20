@@ -43,6 +43,16 @@ from ai_engine.signal_scanner import get_pair_readiness_matrix
 from ai_engine.daily_digest import build_daily_digest, dispatch_daily_digest_telegram
 from ai_engine.cookie_cors_auditor import audit_url_or_raw_headers
 from ai_engine.bounty_scope import add_scope_rule, list_scope_rules, delete_scope_rule, check_target_in_scope
+from ai_engine.quant_tools import (
+    compute_underwater_curve, calculate_position_size,
+    get_triple_screen_confluence, evaluate_alert_rules, apply_strategy_preset
+)
+from ai_engine.bounty_toolkit import (
+    diff_http_responses, extract_js_intel, audit_email_spoofing, calculate_cvss31
+)
+from ai_engine.bounty_vault import (
+    add_vault_finding, list_vault_findings, update_vault_status, delete_vault_finding
+)
 
 app = Flask(__name__, template_folder='templates')
 
@@ -977,6 +987,96 @@ def api_bounty_scope_delete(rule_id):
 def api_bounty_scope_check():
     data = request.get_json() or {}
     return jsonify(check_target_in_scope(data.get("target", "")))
+
+# ==============================================================================
+# 🎛️ Quant Utilities: Underwater Curve, Lot Calc, Triple Screen, Alerts & Presets
+# ==============================================================================
+@app.route('/api/analytics/underwater', methods=['GET'])
+def api_underwater_curve():
+    csv_path = os.path.join(FILES_DIR, "XMBot_ML_Data.csv")
+    balance = float(get_trading_data().get("balance", 36.58))
+    return jsonify(compute_underwater_curve(csv_path, current_balance=balance))
+
+@app.route('/api/quant/lot-calc', methods=['POST'])
+def api_quant_lot_calc():
+    data = request.get_json() or {}
+    balance = float(data.get("balance", get_trading_data().get("balance", 36.58)))
+    return jsonify(calculate_position_size(
+        balance=balance,
+        risk_pct=float(data.get("risk_pct", 2.0)),
+        sl_pips=float(data.get("sl_pips", 15.0)),
+        symbol=data.get("symbol", "EURUSD")
+    ))
+
+@app.route('/api/quant/triple-screen', methods=['GET'])
+def api_triple_screen():
+    csv_path = os.path.join(FILES_DIR, "XMBot_ML_Data.csv")
+    return jsonify(get_triple_screen_confluence(csv_path))
+
+@app.route('/api/quant/alerts', methods=['POST'])
+def api_quant_alerts():
+    data = request.get_json() or {}
+    td = get_trading_data()
+    return jsonify(evaluate_alert_rules(
+        balance=float(td.get("balance", 36.58)),
+        win_rate=float(td.get("win_rate", 50.0)),
+        min_balance=float(data.get("min_balance", 30.0)),
+        target_balance=float(data.get("target_balance", 50.0)),
+        min_win_rate=float(data.get("min_win_rate", 40.0))
+    ))
+
+@app.route('/api/ea/preset', methods=['POST'])
+def api_ea_preset():
+    data = request.get_json() or {}
+    res = apply_strategy_preset(data.get("preset", "micro_shield"))
+    log_audit("ea_preset_applied", "web_user", {"preset": data.get("preset")})
+    return jsonify(res)
+
+# ==============================================================================
+# 🛡️ Bug Bounty Workbench: Diff, JS Extractor, SPF/DMARC, CVSS 3.1 & Vault
+# ==============================================================================
+@app.route('/api/bounty/diff', methods=['POST'])
+def api_bounty_diff():
+    data = request.get_json() or {}
+    return jsonify(diff_http_responses(data.get("resp_a", ""), data.get("resp_b", "")))
+
+@app.route('/api/bounty/js-extract', methods=['POST'])
+def api_bounty_js():
+    data = request.get_json() or {}
+    return jsonify(extract_js_intel(data.get("source", "")))
+
+@app.route('/api/bounty/email-audit', methods=['POST'])
+def api_bounty_email():
+    data = request.get_json() or {}
+    return jsonify(audit_email_spoofing(data.get("domain", "")))
+
+@app.route('/api/bounty/cvss', methods=['POST'])
+def api_bounty_cvss():
+    data = request.get_json() or {}
+    return jsonify(calculate_cvss31(data))
+
+@app.route('/api/bounty/vault', methods=['GET', 'POST'])
+def api_bounty_vault():
+    if request.method == 'POST':
+        data = request.get_json() or {}
+        fid = add_vault_finding(
+            program=data.get("program", "General"),
+            title=data.get("title", "Untitled Finding"),
+            severity=data.get("severity", "MEDIUM"),
+            cvss_score=float(data.get("cvss_score", 5.3)),
+            status=data.get("status", "Draft"),
+            target=data.get("target", ""),
+            notes=data.get("notes", "")
+        )
+        return jsonify({"success": True, "id": fid, "findings": list_vault_findings()})
+    return jsonify({"findings": list_vault_findings()})
+
+@app.route('/api/bounty/vault/<int:fid>', methods=['PATCH', 'DELETE'])
+def api_bounty_vault_item(fid):
+    if request.method == 'DELETE':
+        return jsonify({"deleted": delete_vault_finding(fid), "findings": list_vault_findings()})
+    data = request.get_json() or {}
+    return jsonify({"updated": update_vault_status(fid, data.get("status", "Reported")), "findings": list_vault_findings()})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=False)

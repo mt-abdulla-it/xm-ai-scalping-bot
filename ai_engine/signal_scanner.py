@@ -64,3 +64,4 @@ def get_pair_readiness_matrix(balance: float = 36.58) -> Dict[str, Any]:
         "armed_count": sum(1 for r in rows if r["status"] == "ARMED"),
         "pairs": rows
     }
+

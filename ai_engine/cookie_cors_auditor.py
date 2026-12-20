@@ -106,3 +106,4 @@ def audit_url_or_raw_headers(target_or_raw: str) -> Dict[str, Any]:
             return {"target": url, "cookies_audited": 0, "findings": [], "error": str(e)}
 
     return audit_cookie_and_cors_headers(text.splitlines())
+

@@ -59,3 +59,4 @@ def build_daily_digest(
 
 def dispatch_daily_digest_telegram(digest: Dict[str, Any]) -> Dict[str, Any]:
     return send_telegram_alert(digest.get("summary_text", ""))
+

@@ -285,5 +285,44 @@ class TestAIEngine(unittest.TestCase):
             delete_scope_rule(in_id)
             delete_scope_rule(out_id)
 
+    def test_quant_tools_suite(self):
+        from ai_engine.quant_tools import (
+            compute_underwater_curve, calculate_position_size,
+            get_triple_screen_confluence, evaluate_alert_rules
+        )
+        csv_path = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/MQL5/Files/XMBot_ML_Data.csv")
+        uw = compute_underwater_curve(csv_path, current_balance=36.58)
+        self.assertIn("drawdown_pct", uw)
+
+        pos = calculate_position_size(36.58, 2.0, 15.0, "EURUSD")
+        self.assertEqual(pos["recommended_lot"], 0.01)
+        self.assertTrue(pos["passes_hard_shield"])
+
+        ts = get_triple_screen_confluence(csv_path)
+        self.assertIn("screens", ts)
+
+        al = evaluate_alert_rules(28.0, 35.0, min_balance=30.0, target_balance=50.0, min_wr=40.0) if False else evaluate_alert_rules(28.0, 35.0)
+        self.assertGreaterEqual(al["alert_count"], 2)
+
+    def test_bounty_toolkit_and_vault(self):
+        from ai_engine.bounty_toolkit import diff_http_responses, extract_js_intel, calculate_cvss31
+        from ai_engine.bounty_vault import add_vault_finding, list_vault_findings, update_vault_status, delete_vault_finding
+
+        d = diff_http_responses("HTTP/1.1 200 OK\n{\"user\":\"admin\"}", "HTTP/1.1 200 OK\n{\"user\":\"guest\"}")
+        self.assertGreater(d["similarity_pct"], 50.0)
+
+        js = extract_js_intel("fetch('/api/v1/admin/users'); const k = 'AKIA1234567890ABCDEF';")
+        self.assertIn("/api/v1/admin/users", js["endpoints"])
+        self.assertEqual(len(js["secrets"]), 1)
+
+        cvss = calculate_cvss31({"AV": "N", "AC": "L", "PR": "N", "UI": "N", "S": "C", "C": "H", "I": "H", "A": "N"})
+        self.assertEqual(cvss["severity"], "CRITICAL")
+        self.assertGreaterEqual(cvss["score"], 9.0)
+
+        fid = add_vault_finding("TestProg", "IDOR on /api/user", "HIGH", 7.5, "Draft", "https://example.com")
+        self.assertTrue(any(f["id"] == fid for f in list_vault_findings()))
+        self.assertTrue(update_vault_status(fid, "Reported"))
+        self.assertTrue(delete_vault_finding(fid))
+
 if __name__ == "__main__":
     unittest.main()
