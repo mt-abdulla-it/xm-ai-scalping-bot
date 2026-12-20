@@ -88,7 +88,7 @@ def extract_features(df):
     # 4. Temporal Features
     df['dt'] = pd.to_datetime(df['OpenTime'], format='%Y.%m.%d %H:%M', errors='coerce')
     df['Hour'] = df['dt'].dt.hour.fillna(12).astype(float)
-    df['DayOfWeek'] = df['dt'].dt.dayofweek.fillna(2).astype(float)
+    df['DayOfWeek'] = df['dt'].dt.day_of_week.fillna(2).astype(float)
     
     # 5. Non-linear interaction features
     df['RSI_Dev'] = (df['RSI'] - 50.0).abs()

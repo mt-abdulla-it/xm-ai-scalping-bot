@@ -22,3 +22,4 @@ __pycache__/
 *.zip
 !agensi.json
 .pause_until
+.retrained_this_sunday

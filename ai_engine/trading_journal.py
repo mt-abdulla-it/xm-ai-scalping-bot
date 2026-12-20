@@ -41,17 +41,22 @@ def calculate_hwm_metrics(csv_path: str, current_balance: float = 100.0) -> Dict
                 "watermark_status": "AT ALL-TIME HIGH (PEAK CAPITAL)"
             }
 
-        cum = np.cumsum(profits)
-        equity = 100.0 + cum
-        hwm = float(np.max(equity))
-        cur_eq = float(equity[-1])
+        # Anchor equity trajectory to current_balance over the recent session window (up to 50 trades)
+        # so legacy/backtest outliers never distort live HWM drawdown depth beyond -100%
+        recent_profits = profits[-50:]
+        start_eq = max(1.0, current_balance - float(np.sum(recent_profits)))
+        cum = np.cumsum(recent_profits)
+        equity = start_eq + cum
+        hwm = max(current_balance, float(np.max(equity)))
+        cur_eq = float(current_balance)
         dd_amt = round(max(0.0, hwm - cur_eq), 2)
         dd_pct = round((dd_amt / hwm * 100), 2) if hwm > 0 else 0.0
 
         # Max historic DD for recovery factor
         peak = np.maximum.accumulate(equity)
         max_dd = float(np.max(peak - equity))
-        recovery_factor = round(float(cum[-1] / max_dd), 2) if max_dd > 0 and cum[-1] > 0 else 0.85
+        net_recent = float(cum[-1])
+        recovery_factor = round(net_recent / max_dd, 2) if max_dd > 0 and net_recent > 0 else 0.85
 
         status = "AT ALL-TIME HIGH" if dd_amt < 0.1 else f"DRAWDOWN DEPTH: -${dd_amt:.2f} (-{dd_pct}%)"
 
