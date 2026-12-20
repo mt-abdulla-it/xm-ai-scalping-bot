@@ -1230,6 +1230,15 @@
             </div>
         </div>
 
+        <!-- 📡 6-Pair Live Readiness & Filter Matrix -->
+        <div class="card" style="margin-bottom: 22px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <div class="metric-title" style="margin-bottom: 0;">📡 6-Pair Live Readiness & Guard Matrix</div>
+                <button class="btn-send" style="padding: 5px 10px; font-size: 11px;" onclick="loadPairReadiness()">Refresh 🔄</button>
+            </div>
+            <div id="pair-readiness-grid" class="grid-3" style="margin-bottom: 0;"></div>
+        </div>
+
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 22px;">
             <div class="card">
                 <div class="metric-title">Recent Session Trades (Click "Explain 🧠" for AI Post-Mortem)</div>
@@ -1636,7 +1645,7 @@
         </div>
 
         <!-- 📝 One-Click Bug Bounty Report Generator (Markdown + PDF) -->
-        <div class="card">
+        <div class="card" style="margin-bottom: 22px;">
             <div class="metric-title">📝 Bug Bounty Vulnerability Report Generator (Markdown + PDF)</div>
             <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-top: 10px; margin-bottom: 10px;">
                 <input type="text" id="bounty-title" class="chat-input" placeholder="Finding Title (e.g. Missing HSTS & Token Exposure)">
@@ -1654,6 +1663,33 @@
                 <button class="btn-send" style="background: rgba(255,158,67,0.2); color: var(--orange);" onclick="generateBountyReport('pdf')">Download PDF Report 📑</button>
             </div>
             <pre id="bounty-md-out" class="code-pre" style="height: 180px;">Generated Markdown report will appear here...</pre>
+        </div>
+
+        <!-- 🍪 Cookie & CORS Misconfiguration Auditor + 🎯 Program Scope Guard -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div class="card">
+                <div class="metric-title">🍪 Session Cookie & CORS Misconfiguration Auditor</div>
+                <textarea id="cookie-cors-input" class="chat-input" rows="3" placeholder="Enter URL (e.g. https://example.com) OR paste raw Set-Cookie / CORS headers..." style="width: 100%; margin-top: 10px; margin-bottom: 10px; font-family: monospace;"></textarea>
+                <button class="btn-send" style="width: 100%; margin-bottom: 10px;" onclick="runCookieCorsAudit()">Audit Cookies & CORS 🍪</button>
+                <pre id="cookie-cors-out" class="code-pre" style="height: 170px;">Cookie & CORS audit results will appear here...</pre>
+            </div>
+
+            <div class="card">
+                <div class="metric-title">🎯 Bug Bounty Program Scope Guard</div>
+                <div style="display: flex; gap: 8px; margin-top: 10px; margin-bottom: 10px;">
+                    <input type="text" id="scope-pattern-input" class="chat-input" placeholder="*.example.com or admin.example.com">
+                    <select id="scope-type-select" class="model-select" style="max-width: 140px;">
+                        <option value="in_scope">IN SCOPE</option>
+                        <option value="out_of_scope">OUT OF SCOPE</option>
+                    </select>
+                    <button class="btn-send" onclick="addScopeRuleUI()">Add ➕</button>
+                </div>
+                <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                    <input type="text" id="scope-check-input" class="chat-input" placeholder="Check URL/domain against scope...">
+                    <button class="btn-send" style="background: rgba(0,230,118,0.2); color: var(--green);" onclick="checkScopeUI()">Verify 🎯</button>
+                </div>
+                <pre id="scope-rules-out" class="code-pre" style="height: 130px;">Loading saved scope rules...</pre>
+            </div>
         </div>
     </div>
 
@@ -1739,6 +1775,18 @@
                 </div>
                 <pre id="model-drift-out" class="code-pre" style="height: 220px;">Evaluating ONNX concept drift...</pre>
             </div>
+        </div>
+
+        <!-- 📲 One-Click Daily Quant Digest -->
+        <div class="card" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 10px;">
+                <div class="metric-title" style="margin-bottom: 0;">📲 Daily Quant Briefing & Telegram Digest</div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn-send" style="padding: 5px 12px; font-size: 11px;" onclick="loadDailyDigest()">Refresh Briefing 🔄</button>
+                    <button class="btn-send" style="padding: 5px 12px; font-size: 11px; background: rgba(0,242,254,0.2); color: var(--cyan);" onclick="sendDailyDigestTelegram()">Send to Telegram 📲</button>
+                </div>
+            </div>
+            <pre id="daily-digest-out" class="code-pre" style="height: 140px;">Compiling daily quant briefing...</pre>
         </div>
     </div>
 
@@ -3139,6 +3187,9 @@
         loadSymbolAttribution();
         loadSessionHeatmap();
         loadRecoveryPlan();
+        loadPairReadiness();
+        loadDailyDigest();
+        loadScopeRules();
         setInterval(updateDashboard, 1000);
         setInterval(updateMarketSessions, 1000);
         setInterval(loadRiskAnalytics, 8000);
@@ -3268,6 +3319,96 @@
                 `).join('')}
             `;
         } catch (e) {}
+    }
+
+    async function loadPairReadiness() {
+        try {
+            const res = await fetch('/api/market/readiness');
+            const data = await res.json();
+            const grid = document.getElementById('pair-readiness-grid');
+            if (!grid) return;
+            grid.innerHTML = (data.pairs || []).map(p => {
+                const cls = p.status === 'ARMED' ? 'badge-buy' : (p.status === 'PAUSED' ? 'badge-sell' : 'badge-grade grade-c');
+                return `
+                    <div style="background:rgba(15,23,42,0.6); padding:10px 12px; border-radius:8px; border:1px solid var(--card-border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <div>
+                            <div style="font-family:'JetBrains Mono'; font-weight:700; color:#fff; font-size:13px;">${p.symbol}</div>
+                            <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">${p.reason}</div>
+                        </div>
+                        <span class="${cls}" style="font-size:10px;">${p.status}</span>
+                    </div>
+                `;
+            }).join('');
+        } catch (e) {}
+    }
+
+    async function loadDailyDigest() {
+        try {
+            const res = await fetch('/api/digest/daily');
+            const data = await res.json();
+            const el = document.getElementById('daily-digest-out');
+            if (el) el.innerText = data.summary_text || '';
+        } catch (e) {}
+    }
+
+    async function sendDailyDigestTelegram() {
+        const res = await fetch('/api/digest/daily', { method: 'POST' });
+        const data = await res.json();
+        if (data.telegram && data.telegram.success) {
+            showToast('Daily Quant Digest sent to Telegram!', 'success');
+        } else {
+            showToast((data.telegram && data.telegram.error) || 'Telegram not configured', 'warning');
+        }
+    }
+
+    async function runCookieCorsAudit() {
+        const target = document.getElementById('cookie-cors-input').value.trim();
+        if (!target) return showToast('Enter a URL or paste headers first', 'warning');
+        document.getElementById('cookie-cors-out').innerText = 'Auditing Cookie & CORS headers...';
+        const res = await fetch('/api/osint/cookie-cors', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target })
+        });
+        const data = await res.json();
+        document.getElementById('cookie-cors-out').innerText = JSON.stringify(data, null, 2);
+        showToast(`Cookie/CORS Audit: ${(data.findings || []).length} findings`, 'info');
+    }
+
+    async function loadScopeRules() {
+        try {
+            const res = await fetch('/api/bounty/scope');
+            const data = await res.json();
+            const el = document.getElementById('scope-rules-out');
+            if (el) el.innerText = JSON.stringify(data.rules || [], null, 2);
+        } catch (e) {}
+    }
+
+    async function addScopeRuleUI() {
+        const pattern = document.getElementById('scope-pattern-input').value.trim();
+        const scope_type = document.getElementById('scope-type-select').value;
+        if (!pattern) return showToast('Enter a domain/wildcard pattern', 'warning');
+        const res = await fetch('/api/bounty/scope', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pattern, scope_type })
+        });
+        const data = await res.json();
+        document.getElementById('scope-rules-out').innerText = JSON.stringify(data.rules || [], null, 2);
+        document.getElementById('scope-pattern-input').value = '';
+        showToast(`Scope rule added: ${pattern}`, 'success');
+    }
+
+    async function checkScopeUI() {
+        const target = document.getElementById('scope-check-input').value.trim();
+        if (!target) return showToast('Enter a URL/domain to verify', 'warning');
+        const res = await fetch('/api/bounty/scope/check', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target })
+        });
+        const data = await res.json();
+        showToast(`${data.host}: ${data.status}`, data.in_scope ? 'success' : 'warning');
     }
 
     async function loadExecutionAudit() {

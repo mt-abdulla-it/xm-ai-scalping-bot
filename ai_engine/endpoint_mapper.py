@@ -111,3 +111,4 @@ def map_attack_surface(raw_content: str) -> Dict[str, Any]:
         "hosts": serializable_hosts,
         "tagged_params": {k: sorted(v) for k, v in tagged_summary.items()}
     }
+

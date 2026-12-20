@@ -80,3 +80,4 @@ def compute_session_heatmap(csv_path: str, lookback: int = 300) -> Dict[str, Any
         }
     except Exception as e:
         return {"hours": [], "sessions": [], "best_hour": None, "worst_hour": None, "error": str(e)}
+

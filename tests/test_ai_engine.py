@@ -255,5 +255,35 @@ class TestAIEngine(unittest.TestCase):
         self.assertIn("Object ID (IDOR)", res["tagged_params"])
         self.assertIn("Auth/Token", res["tagged_params"])
 
+    def test_signal_scanner_and_daily_digest(self):
+        from ai_engine.signal_scanner import get_pair_readiness_matrix
+        from ai_engine.daily_digest import build_daily_digest
+        matrix = get_pair_readiness_matrix(balance=36.58)
+        self.assertEqual(len(matrix["pairs"]), 6)
+        btc = next(p for p in matrix["pairs"] if p["symbol"] == "BTCUSD")
+        self.assertEqual(btc["status"], "PAUSED")
+
+        files_dir = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/MQL5/Files")
+        term_logs = os.path.expanduser("~/.wine/drive_c/Program Files/XM Global MT5/logs")
+        digest = build_daily_digest({"balance": 36.58, "equity": 36.58, "today_pnl": 0.0, "win_rate": 50.0}, files_dir, term_logs)
+        self.assertIn("AegisQuant Daily Quant Digest", digest["summary_text"])
+
+    def test_cookie_cors_and_bounty_scope(self):
+        from ai_engine.cookie_cors_auditor import audit_url_or_raw_headers
+        from ai_engine.bounty_scope import add_scope_rule, check_target_in_scope, delete_scope_rule
+        raw_hdrs = "Set-Cookie: sessionid=abc123; Path=/\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Credentials: true"
+        res = audit_url_or_raw_headers(raw_hdrs)
+        self.assertEqual(res["cookies_audited"], 1)
+        self.assertGreaterEqual(len(res["findings"]), 2)
+
+        in_id = add_scope_rule("*.scope-test.example", "in_scope")
+        out_id = add_scope_rule("admin.scope-test.example", "out_of_scope")
+        try:
+            self.assertTrue(check_target_in_scope("https://api.scope-test.example/v1")["in_scope"])
+            self.assertFalse(check_target_in_scope("https://admin.scope-test.example/login")["in_scope"])
+        finally:
+            delete_scope_rule(in_id)
+            delete_scope_rule(out_id)
+
 if __name__ == "__main__":
     unittest.main()

@@ -60,3 +60,4 @@ def build_recovery_plan(
         "expectancy_per_trade": expectancy,
         "milestones": milestones
     }
+

@@ -39,6 +39,10 @@ from ai_engine.token_inspector import inspect_token_or_payload
 from ai_engine.session_heatmap import compute_session_heatmap
 from ai_engine.recovery_planner import build_recovery_plan
 from ai_engine.endpoint_mapper import map_attack_surface
+from ai_engine.signal_scanner import get_pair_readiness_matrix
+from ai_engine.daily_digest import build_daily_digest, dispatch_daily_digest_telegram
+from ai_engine.cookie_cors_auditor import audit_url_or_raw_headers
+from ai_engine.bounty_scope import add_scope_rule, list_scope_rules, delete_scope_rule, check_target_in_scope
 
 app = Flask(__name__, template_folder='templates')
 
@@ -926,6 +930,53 @@ def api_recovery_plan():
     trading_data = get_trading_data()
     balance = float(trading_data.get("balance", 36.58))
     return jsonify(build_recovery_plan(current_balance=balance))
+
+# ==============================================================================
+# 📡 6-Pair Live Readiness Matrix & Daily Quant Digest Routes
+# ==============================================================================
+@app.route('/api/market/readiness', methods=['GET'])
+def api_market_readiness():
+    trading_data = get_trading_data()
+    balance = float(trading_data.get("balance", 36.58))
+    return jsonify(get_pair_readiness_matrix(balance=balance))
+
+@app.route('/api/digest/daily', methods=['GET', 'POST'])
+def api_daily_digest():
+    trading_data = get_trading_data()
+    digest = build_daily_digest(trading_data, FILES_DIR, TERM_LOGS_DIR)
+    if request.method == 'POST':
+        tg_res = dispatch_daily_digest_telegram(digest)
+        log_audit("daily_digest_telegram", "web_user", {"success": tg_res.get("success")})
+        return jsonify({"digest": digest, "telegram": tg_res})
+    return jsonify(digest)
+
+# ==============================================================================
+# 🍪 Cookie/CORS Misconfiguration Auditor & 🎯 Bug Bounty Scope Guard Routes
+# ==============================================================================
+@app.route('/api/osint/cookie-cors', methods=['POST'])
+def api_osint_cookie_cors():
+    data = request.get_json() or {}
+    target_or_raw = data.get("target", "")
+    res = audit_url_or_raw_headers(target_or_raw)
+    log_audit("osint_cookie_cors", "web_user", {"target": res.get("target"), "findings": len(res.get("findings", []))})
+    return jsonify(res)
+
+@app.route('/api/bounty/scope', methods=['GET', 'POST'])
+def api_bounty_scope():
+    if request.method == 'POST':
+        data = request.get_json() or {}
+        rule_id = add_scope_rule(data.get("pattern", ""), data.get("scope_type", "in_scope"))
+        return jsonify({"success": True, "id": rule_id, "rules": list_scope_rules()})
+    return jsonify({"rules": list_scope_rules()})
+
+@app.route('/api/bounty/scope/<int:rule_id>', methods=['DELETE'])
+def api_bounty_scope_delete(rule_id):
+    return jsonify({"deleted": delete_scope_rule(rule_id), "rules": list_scope_rules()})
+
+@app.route('/api/bounty/scope/check', methods=['POST'])
+def api_bounty_scope_check():
+    data = request.get_json() or {}
+    return jsonify(check_target_in_scope(data.get("target", "")))
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=False)
