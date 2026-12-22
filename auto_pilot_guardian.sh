@@ -39,8 +39,12 @@ while true; do
         if [ ! -f "$WORKSPACE_DIR/.retrained_this_sunday" ]; then
             echo "🧠 [$(date '+%Y-%m-%d %H:%M:%S')] Sunday AI Self-Learning Retraining Triggered..." >> "$LOG_FILE"
             cd "$WORKSPACE_DIR" || exit 1
-            python3 train_onnx.py >> "$LOG_FILE" 2>&1
-            ./compile_bot.sh >> "$LOG_FILE" 2>&1
+            VENV_PY="$WORKSPACE_DIR/.venv/bin/python3"
+            if [ -x "$VENV_PY" ]; then
+                "$VENV_PY" train_onnx.py >> "$LOG_FILE" 2>&1
+            else
+                python3 train_onnx.py >> "$LOG_FILE" 2>&1
+            fi
             touch "$WORKSPACE_DIR/.retrained_this_sunday"
             echo "🎉 Sunday AI Retrain Complete! Fresh Brain Deployed." >> "$LOG_FILE"
         fi
