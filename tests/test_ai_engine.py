@@ -348,5 +348,12 @@ class TestAIEngine(unittest.TestCase):
         bundle = export_vault_bundle()
         self.assertIn("markdown", bundle)
 
+    def test_cli_diagnostics(self):
+        from ai_engine.cli_diagnostics import run_cli_diagnostics
+        diag = run_cli_diagnostics()
+        self.assertIn("status", diag)
+        self.assertIn("onnx_brain_ready", diag)
+        self.assertIn("sqlite_db_ok", diag)
+
 if __name__ == "__main__":
     unittest.main()
