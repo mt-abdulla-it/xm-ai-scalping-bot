@@ -63,3 +63,4 @@ def run_cli_diagnostics() -> Dict[str, Any]:
 
 if __name__ == "__main__":
     print(json.dumps(run_cli_diagnostics(), indent=2))
+
