@@ -1658,6 +1658,24 @@
 
     <!-- TAB 5: OSINT & THREAT INTELLIGENCE -->
     <div id="tab-osint" class="tab-content">
+        <!-- ⚡ One-Click Full Target Audit Pipeline + Severity Posture Chart -->
+        <div class="card" style="margin-bottom: 22px; border: 1px solid rgba(0, 242, 254, 0.3);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 10px;">
+                <div class="metric-title" style="margin-bottom: 0;">⚡ One-Click Full Target Passive Security Audit</div>
+                <span id="full-audit-grade-badge" class="badge-buy" style="font-size: 12px;">GRADE: --</span>
+            </div>
+            <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+                <input type="text" id="full-audit-target" class="chat-input" placeholder="Enter target URL or domain (e.g. https://example.com)...">
+                <button class="btn-send" onclick="runFullTargetAuditUI()">🚀 Run Full Target Audit</button>
+            </div>
+            <div style="display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: center;">
+                <div style="height: 170px; position: relative;">
+                    <canvas id="severityChart"></canvas>
+                </div>
+                <pre id="full-audit-out" class="code-pre" style="height: 170px;">Runs DNS, crt.sh, SSL/TLS, Security Headers, Cookie/CORS, WAF &amp; SPF/DMARC in parallel...</pre>
+            </div>
+        </div>
+
         <div class="card" style="margin-bottom: 22px;">
             <div class="metric-title">Defensive Threat Intelligence & IOC Extractor</div>
             <div style="display: flex; gap: 10px; margin-top: 10px;">
@@ -3855,6 +3873,52 @@
         const d = await (await fetch('/api/bounty/vault/export')).json();
         document.getElementById('vault-list-out').innerText = d.markdown || '';
         showToast(`Exported ${d.finding_count} findings & ${d.scope_count} scope rules!`, 'success');
+    }
+
+    let severityChart = null;
+    async function runFullTargetAuditUI() {
+        const target = document.getElementById('full-audit-target').value.trim();
+        if (!target) return showToast('Enter a target URL or domain', 'warning');
+        document.getElementById('full-audit-out').innerText = 'Running 7 parallel passive security checks...';
+        try {
+            const res = await fetch('/api/osint/full-audit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target })
+            });
+            const d = await res.json();
+            const badge = document.getElementById('full-audit-grade-badge');
+            badge.innerText = `GRADE: ${d.overall_grade || 'N/A'} (${d.total_findings || 0} Findings)`;
+            badge.className = (d.overall_grade === 'A' || d.overall_grade === 'B') ? 'badge-buy' : 'badge-sell';
+
+            const sc = d.severity_counts || { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+            const ctx = document.getElementById('severityChart').getContext('2d');
+            if (severityChart) severityChart.destroy();
+            severityChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Critical', 'High', 'Medium', 'Low'],
+                    datasets: [{
+                        data: [sc.CRITICAL, sc.HIGH, sc.MEDIUM, sc.LOW],
+                        backgroundColor: ['#FF1744', '#FF5252', '#FF9E43', '#00F2FE'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '65%' }
+            });
+
+            document.getElementById('full-audit-out').innerText = JSON.stringify({
+                target: d.target,
+                overall_grade: d.overall_grade,
+                subdomains_found: d.subdomains_count,
+                waf_cdn: d.waf_cdn?.detected,
+                ssl_days_left: d.ssl?.days_remaining,
+                findings: d.findings
+            }, null, 2);
+            showToast(`Full Audit Complete: Grade ${d.overall_grade}`, 'success');
+        } catch (e) {
+            showToast('Full audit failed: ' + e, 'warning');
+        }
     }
 
     async function loadExecutionAudit() {

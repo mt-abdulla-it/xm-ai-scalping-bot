@@ -61,6 +61,7 @@ from ai_engine.recon_pro import (
     inspect_ssl_certificate, parse_well_known_files,
     fingerprint_waf_cdn, deduplicate_urls_by_params, export_vault_bundle
 )
+from ai_engine.full_target_audit import run_full_target_audit
 
 app = Flask(__name__, template_folder='templates')
 
@@ -1138,6 +1139,18 @@ def api_recon_dedup_urls():
 @app.route('/api/bounty/vault/export', methods=['GET'])
 def api_bounty_vault_export():
     return jsonify(export_vault_bundle())
+
+@app.route('/api/osint/full-audit', methods=['POST'])
+def api_osint_full_audit():
+    data = request.get_json() or {}
+    target = data.get("target", "").strip()
+    res = run_full_target_audit(target)
+    log_audit("osint_full_audit", "web_user", {
+        "target": target,
+        "grade": res.get("overall_grade"),
+        "findings": res.get("total_findings", 0)
+    })
+    return jsonify(res)
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=False)

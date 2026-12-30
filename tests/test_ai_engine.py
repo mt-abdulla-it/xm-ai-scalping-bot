@@ -355,5 +355,12 @@ class TestAIEngine(unittest.TestCase):
         self.assertIn("onnx_brain_ready", diag)
         self.assertIn("sqlite_db_ok", diag)
 
+    def test_full_target_audit_pipeline(self):
+        from ai_engine.full_target_audit import run_full_target_audit
+        res = run_full_target_audit("localhost")
+        self.assertIn("overall_grade", res)
+        self.assertIn("severity_counts", res)
+        self.assertIn("findings", res)
+
 if __name__ == "__main__":
     unittest.main()
